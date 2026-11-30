@@ -2,10 +2,12 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
+import { ingestDocument } from "@/lib/ingest";
 
 const STORAGE_BUCKET = "documents";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -77,12 +79,18 @@ export async function uploadDocument(formData: FormData): Promise<
 
     const title = file.name.replace(/\.pdf$/i, "").trim() || "Untitled document";
     try {
-      await db.insert(documents).values({
-        userId: user.id,
-        title,
-        filePath,
-        status: "processing",
-      });
+      const [document] = await db
+        .insert(documents)
+        .values({
+          userId: user.id,
+          title,
+          filePath,
+          status: "processing",
+        })
+        .returning({ id: documents.id });
+
+      if (!document) throw new Error("The document record could not be saved.");
+      after(() => ingestDocument(document.id));
     } catch {
       await storage.storage.from(STORAGE_BUCKET).remove([filePath]);
       return { ok: false, error: "The document record could not be saved. Please try again." };
@@ -151,5 +159,33 @@ export async function getDocumentUrl(id: string): Promise<
     return { ok: true, url: data.signedUrl };
   } catch {
     return { ok: false, error: "A link for this document could not be created." };
+  }
+}
+
+export async function retryIngestion(id: string): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  const user = await getAuthenticatedUser();
+  if (!user) return { ok: false, error: "Please sign in to retry document processing." };
+
+  try {
+    const [document] = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(and(eq(documents.id, id), eq(documents.userId, user.id)))
+      .limit(1);
+
+    if (!document) return { ok: false, error: "Document not found." };
+
+    await db
+      .update(documents)
+      .set({ status: "processing", errorMessage: null })
+      .where(and(eq(documents.id, document.id), eq(documents.userId, user.id)));
+
+    after(() => ingestDocument(document.id));
+    revalidatePath("/dashboard");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Document processing could not be restarted." };
   }
 }

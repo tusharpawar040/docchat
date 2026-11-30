@@ -9,9 +9,11 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { logout } from "@/app/login/actions";
 import { DocumentList } from "./document-list";
+import { ProcessingPoller } from "./processing-poller";
 import { UploadForm } from "./upload-form";
 
 export const instant = false;
+export const maxDuration = 60;
 
 async function DashboardContent() {
   await connection();
@@ -26,6 +28,8 @@ async function DashboardContent() {
       title: documents.title,
       status: documents.status,
       createdAt: documents.createdAt,
+      pageCount: documents.pageCount,
+      errorMessage: documents.errorMessage,
     })
     .from(documents)
     .where(eq(documents.userId, user.id))
@@ -42,6 +46,7 @@ async function DashboardContent() {
           <Button type="submit" variant="outline">Log out</Button>
         </form>
       </header>
+      <ProcessingPoller processing={userDocuments.some((document) => document.status === "processing")} />
       <UploadForm />
       <section className="flex flex-col gap-4" aria-labelledby="documents-heading">
         <h2 id="documents-heading" className="text-xl font-semibold">Documents</h2>

@@ -4,13 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { deleteDocument } from "./actions";
+import { deleteDocument, retryIngestion } from "./actions";
 
 type DocumentItem = {
   id: string;
   title: string;
   status: "processing" | "ready" | "failed" | null;
   createdAt: Date | null;
+  pageCount: number | null;
+  errorMessage: string | null;
 };
 
 const statusStyles = {
@@ -29,6 +31,18 @@ export function DocumentList({ documents }: { documents: DocumentItem[] }) {
     setError(null);
     startTransition(async () => {
       const result = await deleteDocument(id);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  function retryDocument(id: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await retryIngestion(id);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -59,12 +73,26 @@ export function DocumentList({ documents }: { documents: DocumentItem[] }) {
                 <p className="truncate font-medium">{document.title}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {document.createdAt ? new Date(document.createdAt).toLocaleDateString() : "Date unavailable"}
+                  {status === "ready" && document.pageCount !== null && ` · ${document.pageCount} pages`}
                 </p>
+                {status === "failed" && document.errorMessage && (
+                  <p className="mt-1 text-sm text-red-600">{document.errorMessage}</p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyles[status]}`}>
                   {status}
                 </span>
+                {status === "failed" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => retryDocument(document.id)}
+                  >
+                    Retry
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"
