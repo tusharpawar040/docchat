@@ -6,8 +6,8 @@ import { login, signup } from "./actions";
 
 export const instant = false;
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
+  const { error, message } = await searchParams;
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
       <Card className="w-full max-w-md">
@@ -15,6 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <CardContent>
           <form className="flex flex-col gap-4">
             {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+            {message && <p className="text-sm text-green-700" role="status">{message}</p>}
             <div className="flex flex-col gap-2"><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" autoComplete="email" required /></div>
             <div className="flex flex-col gap-2"><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" minLength={6} autoComplete="current-password" required /></div>
             <Button formAction={login} type="submit">Log in</Button>

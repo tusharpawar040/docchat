@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { logout } from "@/app/login/actions";
 import { DocumentList } from "./document-list";
@@ -13,6 +14,8 @@ import { UploadForm } from "./upload-form";
 export const instant = false;
 
 async function DashboardContent() {
+  await connection();
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");

@@ -19,8 +19,15 @@ export async function login(formData: FormData) {
 
 export async function signup(formData: FormData) {
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp(readCredentials(formData));
+  const { data, error } = await supabase.auth.signUp(readCredentials(formData));
   if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
+
+  if (!data.session) {
+    redirect(
+      `/login?message=${encodeURIComponent("Check your email for a confirmation link, then log in.")}`,
+    );
+  }
+
   redirect("/dashboard");
 }
 
