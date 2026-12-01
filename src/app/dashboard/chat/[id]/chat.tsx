@@ -133,7 +133,7 @@ export function Chat({
 
       {error && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
-          <span>Sorry, your message could not be completed. Please try again.</span>
+          <span>{error.message || "Sorry, your message could not be completed. Please try again."}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => { clearError(); void regenerate(); }}>
             Retry
           </Button>

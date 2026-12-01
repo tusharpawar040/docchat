@@ -39,7 +39,7 @@ export async function retrieveChunks({
       documentTitle: documents.title,
       pageNumber: chunks.pageNumber,
       content: chunks.content,
-      similarity: sql<number>`1 - ${distance}`,
+      similarity: sql<number>`1 - (${distance})`,
     })
     .from(chunks)
     .innerJoin(documents, eq(chunks.documentId, documents.id))
