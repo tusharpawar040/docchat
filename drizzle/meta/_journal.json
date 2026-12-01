@@ -15,6 +15,13 @@
       "when": 1796041321686,
       "tag": "0001_next_george_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796099099204,
+      "tag": "0002_warm_puppet_master",
+      "breakpoints": true
     }
   ]
 }

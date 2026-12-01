@@ -48,6 +48,7 @@ export const conversations = pgTable("conversations", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").notNull(),
   title: text("title").default("New chat"),
+  documentIds: jsonb("document_ids").$type<string[]>(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

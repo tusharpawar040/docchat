@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { createConversation } from "./chat-actions";
 import { deleteDocument, retryIngestion } from "./actions";
 
 type DocumentItem = {
@@ -51,19 +52,22 @@ export function DocumentList({ documents }: { documents: DocumentItem[] }) {
     });
   }
 
-  if (documents.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          No documents yet, upload your first PDF
-        </CardContent>
-      </Card>
-    );
-  }
-
+  const hasReadyDocuments = documents.some((document) => document.status === "ready");
   return (
     <div className="flex flex-col gap-3">
+      <form action={createConversation.bind(null, null)}>
+        <Button type="submit" disabled={!hasReadyDocuments}>
+          Chat with all documents
+        </Button>
+      </form>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {documents.length === 0 && (
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            No documents yet, upload your first PDF
+          </CardContent>
+        </Card>
+      )}
       {documents.map((document) => {
         const status = document.status ?? "processing";
         return (
@@ -83,6 +87,13 @@ export function DocumentList({ documents }: { documents: DocumentItem[] }) {
                 <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyles[status]}`}>
                   {status}
                 </span>
+                {status === "ready" && (
+                  <form action={createConversation.bind(null, [document.id])}>
+                    <Button type="submit" variant="outline" size="sm" disabled={isPending}>
+                      Chat
+                    </Button>
+                  </form>
+                )}
                 {status === "failed" && (
                   <Button
                     type="button"
