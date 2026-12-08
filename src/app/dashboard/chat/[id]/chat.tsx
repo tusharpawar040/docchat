@@ -18,8 +18,9 @@ type MarkdownNode = {
   children?: MarkdownNode[];
 };
 
-function remarkCitationReferences(tree: MarkdownNode) {
-  function visit(node: MarkdownNode) {
+function remarkCitationReferences() {
+  return (tree: MarkdownNode) => {
+    function visit(node: MarkdownNode) {
     if (node.type === "link" || node.type === "inlineCode" || node.type === "code") return;
     if (!node.children) return;
 
@@ -48,6 +49,7 @@ function remarkCitationReferences(tree: MarkdownNode) {
   }
 
   visit(tree);
+};
 }
 
 function extractCitationIndices(text: string): number[] {
