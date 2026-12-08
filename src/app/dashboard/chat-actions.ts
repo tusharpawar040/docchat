@@ -4,13 +4,67 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { conversations, documents } from "@/db/schema";
+import { chunks, conversations, documents, messages } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 
 async function getUserId() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   return error || !user ? null : user.id;
+}
+
+export type CitationSource = {
+  index: number;
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  pageNumber: number;
+  content: string;
+};
+
+export async function getCitationSources(messageId: string): Promise<CitationSource[]> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(messageId)) {
+    return [];
+  }
+
+  const userId = await getUserId();
+  if (!userId) return [];
+
+  const [message] = await db
+    .select({ citations: messages.citations })
+    .from(messages)
+    .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+    .where(and(eq(messages.id, messageId), eq(conversations.userId, userId)))
+    .limit(1);
+
+  const citationIds = Array.isArray(message?.citations)
+    ? message.citations.filter((id): id is string => typeof id === "string")
+    : [];
+  if (citationIds.length === 0) return [];
+
+  const sourceRows = await db
+    .select({
+      chunkId: chunks.id,
+      documentId: documents.id,
+      documentTitle: documents.title,
+      pageNumber: chunks.pageNumber,
+      content: chunks.content,
+    })
+    .from(chunks)
+    .innerJoin(documents, eq(chunks.documentId, documents.id))
+    .where(
+      and(
+        eq(chunks.userId, userId),
+        eq(documents.userId, userId),
+        inArray(chunks.id, citationIds),
+      ),
+    );
+
+  const sourceById = new Map(sourceRows.map((source) => [source.chunkId, source]));
+  return citationIds.flatMap((chunkId, index) => {
+    const source = sourceById.get(chunkId);
+    return source ? [{ index: index + 1, ...source }] : [];
+  });
 }
 
 export async function createConversation(documentIds: string[] | null): Promise<never> {

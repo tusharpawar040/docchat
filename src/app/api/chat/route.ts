@@ -203,6 +203,9 @@ export async function POST(request: Request) {
     );
   }
 
+  // Keep this order: buildSystemPrompt numbers the same retrieved array, so [n] maps to citations[n - 1].
+  const citationChunkIds = retrieved.map((chunk) => chunk.id);
+
   let history: UIMessage[];
   try {
     const [priorCount] = await db
@@ -254,6 +257,7 @@ export async function POST(request: Request) {
 
   try {
     const modelMessages = await convertToModelMessages(history);
+    const assistantMessageId = crypto.randomUUID();
     const answerStream = new ReadableStream<ChatTextStreamPart>({
       start(controller) {
         void (async () => {
@@ -277,10 +281,11 @@ export async function POST(request: Request) {
                 onFinish: async ({ text }) => {
                   if (!text.trim()) return;
                   await db.insert(messages).values({
+                    id: assistantMessageId,
                     conversationId: conversation.id,
                     role: "assistant",
                     content: text,
-                    citations: retrieved.map((chunk) => chunk.id),
+                    citations: citationChunkIds,
                   });
                 },
               });
@@ -363,6 +368,7 @@ export async function POST(request: Request) {
     return createUIMessageStreamResponse({
       stream: toUIMessageStream({
         stream: answerStream,
+        generateMessageId: () => assistantMessageId,
         onError: () => "The AI service is busy right now. Please try again in a minute.",
       }),
     });
