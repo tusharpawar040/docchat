@@ -3,7 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { db } from "@/db";
-import { documents } from "@/db/schema";
+import { conversations, documents } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -11,6 +11,7 @@ import { logout } from "@/app/login/actions";
 import { DocumentList } from "./document-list";
 import { ProcessingPoller } from "./processing-poller";
 import { UploadForm } from "./upload-form";
+import { ChatHistory } from "@/components/chat-history";
 
 export const instant = false;
 export const maxDuration = 60;
@@ -28,6 +29,7 @@ async function DashboardContent() {
       title: documents.title,
       status: documents.status,
       createdAt: documents.createdAt,
+      processingStartedAt: documents.processingStartedAt,
       pageCount: documents.pageCount,
       errorMessage: documents.errorMessage,
     })
@@ -35,8 +37,21 @@ async function DashboardContent() {
     .where(eq(documents.userId, user.id))
     .orderBy(desc(documents.createdAt));
 
+  const userConversations = await db
+    .select({ id: conversations.id, title: conversations.title })
+    .from(conversations)
+    .where(eq(conversations.userId, user.id))
+    .orderBy(desc(conversations.createdAt));
+
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-12">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[90rem] flex-1 flex-col md:flex-row">
+      <ChatHistory
+        conversations={userConversations}
+        readyDocuments={userDocuments
+          .filter((document) => document.status === "ready")
+          .map(({ id, title }) => ({ id, title }))}
+      />
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-8 sm:py-12">
       <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Your documents</h1>
@@ -46,13 +61,21 @@ async function DashboardContent() {
           <Button type="submit" variant="outline">Log out</Button>
         </form>
       </header>
-      <ProcessingPoller processing={userDocuments.some((document) => document.status === "processing")} />
+      <ProcessingPoller
+        processingSince={userDocuments
+          .filter((document) => document.status === "processing")
+          .flatMap((document) => {
+            const startedAt = document.processingStartedAt ?? document.createdAt;
+            return startedAt ? [startedAt.getTime()] : [];
+          })}
+      />
       <UploadForm />
       <section className="flex flex-col gap-4" aria-labelledby="documents-heading">
         <h2 id="documents-heading" className="text-xl font-semibold">Documents</h2>
         <DocumentList documents={userDocuments} />
       </section>
-    </main>
+      </main>
+    </div>
   );
 }
 

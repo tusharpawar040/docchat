@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useChat } from "@ai-sdk/react";
@@ -85,6 +85,7 @@ export function Chat({
   const [urlLoading, setUrlLoading] = useState(false);
   const [urlError, setUrlError] = useState<{ chunkId: string; message: string } | null>(null);
   const signedUrlRefreshes = useRef(0);
+  const citationPanelRef = useRef<HTMLElement>(null);
   const selectedChunkId = selectedSource?.chunkId;
   const selectedDocumentId = selectedSource?.documentId;
   const endOfMessages = useRef<HTMLDivElement>(null);
@@ -113,6 +114,46 @@ export function Chat({
         .catch(() => setSourcesByMessage((current) => ({ ...current, [message.id]: [] })));
     }
   }, [messages, status]);
+
+  useEffect(() => {
+    if (!selectedSource) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = citationPanelRef.current;
+    const getFocusable = () =>
+      Array.from(panel?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? []);
+    getFocusable()[0]?.focus();
+
+    function trapFocus(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelectedSource(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", trapFocus);
+    return () => {
+      document.removeEventListener("keydown", trapFocus);
+      previousFocus?.focus();
+    };
+  }, [selectedSource]);
 
   useEffect(() => {
     if (!selectedChunkId || !selectedDocumentId) return;
@@ -173,7 +214,7 @@ export function Chat({
     sendQuestion(input);
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       sendQuestion(input);
@@ -241,7 +282,7 @@ export function Chat({
                       type="button"
                       onClick={() => setSelectedSource(source)}
                       aria-label={`Open source ${source.index}: ${source.documentTitle}, page ${source.pageNumber}`}
-                      className="mx-0.5 inline-flex translate-y-[-0.15em] items-center rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 align-baseline text-[0.7em] font-semibold leading-none text-primary hover:bg-primary/20"
+                      className="mx-0.5 inline-flex translate-y-[-0.15em] items-center rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 align-baseline text-[0.7em] font-semibold leading-none text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       {children}
                     </button>
@@ -270,7 +311,7 @@ export function Chat({
                             key={`${source.index}-${source.chunkId}`}
                             type="button"
                             onClick={() => setSelectedSource(source)}
-                            className="rounded-full border bg-background/70 px-2 py-1 text-left text-xs text-foreground hover:border-primary/50 hover:bg-background"
+                            className="rounded-full border bg-background/70 px-2 py-1 text-left text-xs text-foreground hover:border-primary/50 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                           >
                             <span className="font-semibold text-primary">[{source.index}]</span> {source.documentTitle}, p. {source.pageNumber}
                           </button>
@@ -326,6 +367,7 @@ export function Chat({
           if (event.target === event.currentTarget) setSelectedSource(null);
         }}>
           <aside
+            ref={citationPanelRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="citation-panel-title"
@@ -336,7 +378,7 @@ export function Chat({
                 <h2 id="citation-panel-title" className="truncate font-semibold">{selectedSource.documentTitle}</h2>
                 <p className="text-sm text-muted-foreground">Page {selectedSource.pageNumber}</p>
               </div>
-              <button type="button" onClick={() => setSelectedSource(null)} aria-label="Close citation panel" className="rounded-md px-3 py-1.5 text-sm hover:bg-muted">Close</button>
+              <button type="button" onClick={() => setSelectedSource(null)} aria-label="Close citation panel" className="rounded-md px-3 py-1.5 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">Close</button>
             </header>
             <div className="shrink-0 border-b px-4 py-3 sm:px-6">
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cited passage</p>
@@ -347,7 +389,7 @@ export function Chat({
               {currentUrlError && (
                 <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center text-sm">
                   <p>{currentUrlError}</p>
-                  <button type="button" onClick={() => { signedUrlRefreshes.current = 0; void refreshSignedUrl(); }} className="rounded border px-3 py-1.5 hover:bg-muted">Retry</button>
+                  <button type="button" onClick={() => { signedUrlRefreshes.current = 0; void refreshSignedUrl(); }} className="rounded border px-3 py-1.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">Retry</button>
                 </div>
               )}
               {currentSignedUrl && !isUrlLoading && (

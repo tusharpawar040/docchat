@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,6 +11,7 @@ import { ingestDocument } from "@/lib/ingest";
 
 const STORAGE_BUCKET = "documents";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_DAILY_UPLOADS = 10;
 
 async function getAuthenticatedUser() {
   const supabase = await createClient();
@@ -67,6 +68,16 @@ export async function uploadDocument(formData: FormData): Promise<
     }
     if (file.size > MAX_FILE_SIZE) {
       return { ok: false, error: "The PDF must be 10 MB or smaller." };
+    }
+
+    const utcDayStart = new Date();
+    utcDayStart.setUTCHours(0, 0, 0, 0);
+    const [dailyUploads] = await db
+      .select({ total: count() })
+      .from(documents)
+      .where(and(eq(documents.userId, user.id), gte(documents.createdAt, utcDayStart)));
+    if ((dailyUploads?.total ?? 0) >= MAX_DAILY_UPLOADS) {
+      return { ok: false, error: "You have reached the limit of 10 PDF uploads per day. Please try again tomorrow." };
     }
 
     const filePath = `${user.id}/${crypto.randomUUID()}.pdf`;
@@ -179,7 +190,7 @@ export async function retryIngestion(id: string): Promise<
 
     await db
       .update(documents)
-      .set({ status: "processing", errorMessage: null })
+      .set({ status: "processing", errorMessage: null, processingStartedAt: new Date() })
       .where(and(eq(documents.id, document.id), eq(documents.userId, user.id)));
 
     after(() => ingestDocument(document.id));

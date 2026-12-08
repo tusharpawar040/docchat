@@ -72,9 +72,10 @@ export async function createConversation(documentIds: string[] | null): Promise<
   if (!userId) redirect("/login");
 
   if (documentIds !== null) {
-    if (documentIds.length === 0 || documentIds.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) {
+    if (documentIds.length === 0 || documentIds.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
       throw new Error("Choose at least one ready document to chat about.");
     }
+    documentIds = Array.from(new Set(documentIds));
     const ownedReadyDocuments = await db
       .select({ id: documents.id })
       .from(documents)
@@ -99,9 +100,37 @@ export async function createConversation(documentIds: string[] | null): Promise<
   redirect(`/dashboard/chat/${conversation.id}`);
 }
 
+export async function renameConversation(
+  id: string,
+  title: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "Please sign in to rename this conversation." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, error: "Conversation not found." };
+  }
+
+  const nextTitle = title.trim().slice(0, 80);
+  if (!nextTitle) return { ok: false, error: "Enter a conversation title." };
+
+  const updated = await db
+    .update(conversations)
+    .set({ title: nextTitle })
+    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+    .returning({ id: conversations.id });
+  if (updated.length === 0) return { ok: false, error: "Conversation not found." };
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/dashboard/chat/${id}`);
+  return { ok: true };
+}
+
 export async function deleteConversation(id: string): Promise<{ ok: boolean }> {
   const userId = await getUserId();
   if (!userId) return { ok: false };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false };
+  }
 
   const deleted = await db
     .delete(conversations)

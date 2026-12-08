@@ -18,6 +18,7 @@ export const documents = pgTable("documents", {
   title: text("title").notNull(),
   filePath: text("file_path").notNull(),
   status: docStatus("status").default("processing"),
+  processingStartedAt: timestamp("processing_started_at").defaultNow(),
   pageCount: integer("page_count"),
   errorMessage: text("error_message"),
   createdAt: timestamp("created_at").defaultNow(),

@@ -1,0 +1,1 @@
+ALTER TABLE "documents" ADD COLUMN "processing_started_at" timestamp DEFAULT now();

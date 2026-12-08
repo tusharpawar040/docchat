@@ -1,17 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { createConversation } from "./chat-actions";
 import { deleteDocument, retryIngestion } from "./actions";
+
+const STUCK_AFTER_MS = 5 * 60 * 1_000;
 
 type DocumentItem = {
   id: string;
   title: string;
   status: "processing" | "ready" | "failed" | null;
   createdAt: Date | null;
+  processingStartedAt: Date | null;
   pageCount: number | null;
   errorMessage: string | null;
 };
@@ -21,6 +23,39 @@ const statusStyles = {
   ready: "bg-green-100 text-green-800",
   failed: "bg-red-100 text-red-800",
 };
+
+function DocumentStatus({
+  status,
+  createdAt,
+  onRetry,
+  disabled,
+}: {
+  status: "processing" | "ready" | "failed";
+  createdAt: Date | null;
+  onRetry: () => void;
+  disabled: boolean;
+}) {
+  const [isStuck, setIsStuck] = useState(false);
+
+  useEffect(() => {
+    if (status !== "processing" || !createdAt) return;
+    const remaining = createdAt.getTime() + STUCK_AFTER_MS - Date.now();
+    const timeout = window.setTimeout(() => setIsStuck(true), Math.max(0, remaining));
+    return () => window.clearTimeout(timeout);
+  }, [createdAt, status]);
+
+  const statusLabel = isStuck ? "stuck" : status;
+  return (
+    <div className="flex shrink-0 items-center gap-3">
+      <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${isStuck ? "bg-orange-100 text-orange-800" : statusStyles[status]}`}>
+        {statusLabel}
+      </span>
+      {(status === "failed" || isStuck) && (
+        <Button type="button" size="sm" disabled={disabled} onClick={onRetry}>Retry</Button>
+      )}
+    </div>
+  );
+}
 
 export function DocumentList({ documents }: { documents: DocumentItem[] }) {
   const [error, setError] = useState<string | null>(null);
@@ -52,14 +87,8 @@ export function DocumentList({ documents }: { documents: DocumentItem[] }) {
     });
   }
 
-  const hasReadyDocuments = documents.some((document) => document.status === "ready");
   return (
     <div className="flex flex-col gap-3">
-      <form action={createConversation.bind(null, null)}>
-        <Button type="submit" disabled={!hasReadyDocuments}>
-          Chat with all documents
-        </Button>
-      </form>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {documents.length === 0 && (
         <Card>
@@ -84,26 +113,13 @@ export function DocumentList({ documents }: { documents: DocumentItem[] }) {
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyles[status]}`}>
-                  {status}
-                </span>
-                {status === "ready" && (
-                  <form action={createConversation.bind(null, [document.id])}>
-                    <Button type="submit" variant="outline" size="sm" disabled={isPending}>
-                      Chat
-                    </Button>
-                  </form>
-                )}
-                {status === "failed" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() => retryDocument(document.id)}
-                  >
-                    Retry
-                  </Button>
-                )}
+                <DocumentStatus
+                  key={`${document.id}-${status}-${(document.processingStartedAt ?? document.createdAt)?.getTime() ?? "unknown"}`}
+                  status={status}
+                  createdAt={document.processingStartedAt ?? document.createdAt}
+                  disabled={isPending}
+                  onRetry={() => retryDocument(document.id)}
+                />
                 <Button
                   type="button"
                   variant="outline"

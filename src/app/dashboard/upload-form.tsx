@@ -66,7 +66,7 @@ export function UploadForm() {
           <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
           <div>
             <p className="font-medium">Drop a PDF here</p>
-            <p className="text-sm text-muted-foreground">PDF files up to 10 MB</p>
+            <p className="text-sm text-muted-foreground">PDF files up to 10 MB · up to 10 PDFs each UTC day</p>
           </div>
           <input
             ref={inputRef}

@@ -87,14 +87,14 @@ export default function PdfViewerInner({
     <div className="flex min-h-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={currentPage <= 1} className="rounded border px-3 py-1.5 text-sm disabled:opacity-40">Previous</button>
+          <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={currentPage <= 1} className="rounded border px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40">Previous</button>
           <span className="text-sm tabular-nums">Page {currentPage}{pageCount ? ` of ${pageCount}` : ""}</span>
-          <button type="button" onClick={() => setCurrentPage((page) => Math.min(pageCount || page, page + 1))} disabled={pageCount > 0 && currentPage >= pageCount} className="rounded border px-3 py-1.5 text-sm disabled:opacity-40">Next</button>
+          <button type="button" onClick={() => setCurrentPage((page) => Math.min(pageCount || page, page + 1))} disabled={pageCount > 0 && currentPage >= pageCount} className="rounded border px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40">Next</button>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setZoom((value) => Math.max(0.6, Math.round((value - 0.1) * 10) / 10))} disabled={zoom <= 0.6} aria-label="Zoom out" className="rounded border px-2.5 py-1 text-sm disabled:opacity-40">−</button>
+          <button type="button" onClick={() => setZoom((value) => Math.max(0.6, Math.round((value - 0.1) * 10) / 10))} disabled={zoom <= 0.6} aria-label="Zoom out" className="rounded border px-2.5 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40">−</button>
           <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
-          <button type="button" onClick={() => setZoom((value) => Math.min(1.8, Math.round((value + 0.1) * 10) / 10))} disabled={zoom >= 1.8} aria-label="Zoom in" className="rounded border px-2.5 py-1 text-sm disabled:opacity-40">+</button>
+          <button type="button" onClick={() => setZoom((value) => Math.min(1.8, Math.round((value + 0.1) * 10) / 10))} disabled={zoom >= 1.8} aria-label="Zoom in" className="rounded border px-2.5 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40">+</button>
         </div>
       </div>
 

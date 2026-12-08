@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import { google } from "@ai-sdk/google";
 import {
   convertToModelMessages,
@@ -18,20 +18,24 @@ import { retrieveChunks } from "@/lib/rag/retrieve";
 
 const REQUEST_LIMIT = 20;
 const WINDOW_MS = 60_000;
-// In-memory throttling is per process and resets on restart; use shared storage in production.
-const requestWindows = new Map<string, { count: number; startedAt: number }>();
 type ChatTextStreamPart = TextStreamPart<ToolSet>;
 
-function isRateLimited(userId: string): boolean {
-  const now = Date.now();
-  const window = requestWindows.get(userId);
-  if (!window || now - window.startedAt >= WINDOW_MS) {
-    requestWindows.set(userId, { count: 1, startedAt: now });
-    return false;
-  }
-  if (window.count >= REQUEST_LIMIT) return true;
-  window.count += 1;
-  return false;
+async function isRateLimited(userId: string): Promise<boolean> {
+  const windowStart = new Date(Date.now() - WINDOW_MS);
+  // Use persisted user messages so the limit survives restarts and applies across app instances.
+  const recentUserMessages = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+    .where(
+      and(
+        eq(conversations.userId, userId),
+        eq(messages.role, "user"),
+        gte(messages.createdAt, windowStart),
+      ),
+    )
+    .limit(REQUEST_LIMIT);
+  return recentUserMessages.length >= REQUEST_LIMIT;
 }
 
 function extractLatestQuestion(value: unknown): string | null {
@@ -125,11 +129,16 @@ export async function POST(request: Request) {
     return Response.json({ error: "Please sign in to use chat." }, { status: 500 });
   }
 
-  if (isRateLimited(userId)) {
-    return Response.json(
-      { error: "You’ve sent a lot of questions. Please wait a minute and try again." },
-      { status: 429 },
-    );
+  try {
+    if (await isRateLimited(userId)) {
+      return Response.json(
+        { error: "You’ve sent a lot of questions. Please wait a minute and try again." },
+        { status: 429 },
+      );
+    }
+  } catch (error) {
+    logStageError("rate limit lookup", error);
+    return Response.json({ error: "Chat is temporarily unavailable. Please try again." }, { status: 503 });
   }
 
   let conversationId: string;
